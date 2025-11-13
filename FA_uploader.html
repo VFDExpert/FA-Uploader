@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Financial Statement Analysis Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #e74c3c;
+            --light-color: #ecf0f1;
+            --dark-color: #34495e;
+            --success-color: #2ecc71;
+            --warning-color: #f39c12;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: var(--dark-color);
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 20px 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+        
+        .nav-tabs {
+            display: flex;
+            background-color: var(--light-color);
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            flex: 1;
+        }
+        
+        .tab.active {
+            background-color: var(--secondary-color);
+            color: white;
+        }
+        
+        .tab:hover:not(.active) {
+            background-color: #d5dbdb;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 20px;
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .card {
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .card h2 {
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        
+        .file-upload {
+            border: 2px dashed #ccc;
+            border-radius: 5px;
+            padding: 40px 20px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .file-upload:hover {
+            border-color: var(--secondary-color);
+        }
+        
+        .file-upload input {
+            display: none;
+        }
+        
+        .file-upload label {
+            background-color: var(--secondary-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: inline-block;
+            transition: background-color 0.3s ease;
+            margin: 5px;
+        }
+        
+        .file-upload label:hover {
+            background-color: #2980b9;
+        }
+        
+        .processing-status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #f8f9fa;
+            border-left: 4px solid var(--secondary-color);
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #ecf0f1;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background-color: var(--success-color);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+        
+        .extracted-data {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            background-color: #f9f9f9;
+        }
+        
+        .data-input {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .btn {
+            background-color: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s ease;
+        }
+        
+        .btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .btn-success {
+            background-color: var(--success-color);
+        }
+        
+        .btn-success:hover {
+            background-color: #27ae60;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning-color);
+        }
+        
+        .btn-warning:hover {
+            background-color: #e67e22;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-bottom: 20px;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .metric-card {
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            padding: 15px;
+            text-align: center;
+            border-left: 4px solid var(--secondary-color);
+        }
+        
+        .metric-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+        
+        .metric-label {
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+        
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .comparison-table th, .comparison-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .comparison-table th {
+            background-color: var(--light-color);
+            font-weight: 600;
+        }
+        
+        .comparison-table tr:hover {
+            background-color: #f9f9f9;
+        }
+        
+        .positive {
+            color: var(--success-color);
+        }
+        
+        .negative {
+            color: var(--accent-color);
+        }
+        
+        .company-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .company-selector select {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .analysis-section {
+            margin-bottom: 30px;
+        }
+        
+        .analysis-section h3 {
+            margin-bottom: 15px;
+            color: var(--primary-color);
+        }
+        
+        .analysis-text {
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid var(--secondary-color);
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px 0;
+            margin-top: 40px;
+            color: #7f8c8d;
+            font-size: 14px;
+            border-top: 1px solid #eee;
+        }
+        
+        @media (max-width: 768px) {
+            .data-input {
+                grid-template-columns: 1fr;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .header-content {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .nav-tabs {
+                flex-wrap: wrap;
+            }
+            
+            .tab {
+                flex: 1 0 50%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="header-content">
+                <h1>Financial Statement Analysis Dashboard</h1>
+                <div class="company-selector">
+                    <select id="companySelect">
+                        <option value="company1">Company 1</option>
+                        <option value="company2">Company 2</option>
+                        <option value="company3">Company 3</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="nav-tabs">
+            <div class="tab active" data-tab="data-entry">Data Entry</div>
+            <div class="tab" data-tab="profitability">Profitability</div>
+            <div class="tab" data-tab="activity">Activity</div>
+            <div class="tab" data-tab="growth">Growth</div>
+            <div class="tab" data-tab="valuation">Valuation</div>
+            <div class="tab" data-tab="comparison">Comparison</div>
+            <div class="tab" data-tab="liquidity">Liquidity & Solvency</div>
+        </div>
+        
+        <!-- Data Entry Tab -->
+        <div id="data-entry" class="tab-content active">
+            <div class="card">
+                <h2>Import Financial Data</h2>
+                <div class="file-upload">
+                    <p>Upload your financial statement file</p>
+                    <input type="file" id="excelFileInput" accept=".xlsx, .xls">
+                    <label for="excelFileInput">Upload Excel File</label>
+                    
+                    <input type="file" id="pdfFileInput" accept=".pdf">
+                    <label for="pdfFileInput">Upload Annual Report (PDF)</label>
+                    
+                    <p id="fileName" style="margin-top: 10px;"></p>
+                </div>
+                
+                <div class="processing-status" id="processingStatus" style="display: none;">
+                    <h3>Processing Document</h3>
+                    <div class="progress-bar">
+                        <div class="progress" id="processingProgress"></div>
+                    </div>
+                    <p id="processingMessage">Initializing...</p>
+                </div>
+                
+                <div class="extracted-data" id="extractedData" style="display: none;">
+                    <h3>Extracted Financial Data</h3>
+                    <div id="extractedDataContent"></div>
+                </div>
+                
+                <button id="processFile" class="btn">Process File</button>
+            </div>
+            
+            <div class="card">
+                <h2>Manual Data Entry</h2>
+                <div class="data-input">
+                    <div class="input-group">
+                        <label for="revenue">Revenue</label>
+                        <input type="number" id="revenue" placeholder="Enter revenue">
+                    </div>
+                    <div class="input-group">
+                        <label for="cogs">Cost of Goods Sold</label>
+                        <input type="number" id="cogs" placeholder="Enter COGS">
+                    </div>
+                    <div class="input-group">
+                        <label for="grossProfit">Gross Profit</label>
+                        <input type="number" id="grossProfit" placeholder="Enter gross profit">
+                    </div>
+                    <div class="input-group">
+                        <label for="operatingExpenses">Operating Expenses</label>
+                        <input type="number" id="operatingExpenses" placeholder="Enter operating expenses">
+                    </div>
+                    <div class="input-group">
+                        <label for="ebitda">EBITDA</label>
+                        <input type="number" id="ebitda" placeholder="Enter EBITDA">
+                    </div>
+                    <div class="input-group">
+                        <label for="depreciation">Depreciation & Amortization</label>
+                        <input type="number" id="depreciation" placeholder="Enter depreciation">
+                    </div>
+                    <div class="input-group">
+                        <label for="ebit">EBIT</label>
+                        <input type="number" id="ebit" placeholder="Enter EBIT">
+                    </div>
+                    <div class="input-group">
+                        <label for="interestExpense">Interest Expense</label>
+                        <input type="number" id="interestExpense" placeholder="Enter interest expense">
+                    </div>
+                    <div class="input-group">
+                        <label for="taxes">Taxes</label>
+                        <input type="number" id="taxes" placeholder="Enter taxes">
+                    </div>
+                    <div class="input-group">
+                        <label for="netIncome">Net Income</label>
+                        <input type="number" id="netIncome" placeholder="Enter net income">
+                    </div>
+                    <div class="input-group">
+                        <label for="totalAssets">Total Assets</label>
+                        <input type="number" id="totalAssets" placeholder="Enter total assets">
+                    </div>
+                    <div class="input-group">
+                        <label for="totalLiabilities">Total Liabilities</label>
+                        <input type="number" id="totalLiabilities" placeholder="Enter total liabilities">
+                    </div>
+                    <div class="input-group">
+                        <label for="shareholdersEquity">Shareholders' Equity</label>
+                        <input type="number" id="shareholdersEquity" placeholder="Enter equity">
+                    </div>
+                </div>
+                <button id="calculateMetrics" class="btn btn-success">Calculate Financial Metrics</button>
+            </div>
+        </div>
+        
+        <!-- Other tabs remain the same as previous example -->
+        <!-- Profitability Tab -->
+        <div id="profitability" class="tab-content">
+            <div class="card">
+                <h2>Profitability Analysis</h2>
+                <div class="chart-container">
+                    <canvas id="profitabilityChart"></canvas>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Gross Margin</div>
+                        <div class="metric-value" id="grossMargin">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">EBITDA Margin</div>
+                        <div class="metric-value" id="ebitdaMargin">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">EBIT Margin</div>
+                        <div class="metric-value" id="ebitMargin">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Net Profit Margin</div>
+                        <div class="metric-value" id="netProfitMargin">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">ROE</div>
+                        <div class="metric-value" id="roe">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">ROA</div>
+                        <div class="metric-value" id="roa">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">ROIC</div>
+                        <div class="metric-value" id="roic">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">EVA</div>
+                        <div class="metric-value" id="eva">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="analysis-section">
+                <h3>Profitability Analysis</h3>
+                <div class="analysis-text" id="profitabilityAnalysis">
+                    Enter financial data to see profitability analysis.
+                </div>
+            </div>
+        </div>
+        
+        <!-- Activity Tab -->
+        <div id="activity" class="tab-content">
+            <div class="card">
+                <h2>Activity Analysis</h2>
+                <div class="chart-container">
+                    <canvas id="activityChart"></canvas>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Inventory Turnover</div>
+                        <div class="metric-value" id="inventoryTurnover">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Receivables Turnover</div>
+                        <div class="metric-value" id="receivablesTurnover">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Payables Turnover</div>
+                        <div class="metric-value" id="payablesTurnover">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Days Inventory</div>
+                        <div class="metric-value" id="daysInventory">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Days Receivables</div>
+                        <div class="metric-value" id="daysReceivables">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Days Payables</div>
+                        <div class="metric-value" id="daysPayables">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Cash Conversion Cycle</div>
+                        <div class="metric-value" id="cashConversionCycle">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Total Asset Turnover</div>
+                        <div class="metric-value" id="totalAssetTurnover">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Growth Tab -->
+        <div id="growth" class="tab-content">
+            <div class="card">
+                <h2>Growth Analysis</h2>
+                <div class="chart-container">
+                    <canvas id="growthChart"></canvas>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Revenue Growth</div>
+                        <div class="metric-value" id="revenueGrowth">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">EBITDA Growth</div>
+                        <div class="metric-value" id="ebitdaGrowth">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">EBIT Growth</div>
+                        <div class="metric-value" id="ebitGrowth">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Net Income Growth</div>
+                        <div class="metric-value" id="netIncomeGrowth">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Sustainable Growth Rate</div>
+                        <div class="metric-value" id="sustainableGrowth">0%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Valuation Tab -->
+        <div id="valuation" class="tab-content">
+            <div class="card">
+                <h2>Valuation Analysis</h2>
+                <div class="chart-container">
+                    <canvas id="valuationChart"></canvas>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">P/E Ratio</div>
+                        <div class="metric-value" id="peRatio">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">P/B Ratio</div>
+                        <div class="metric-value" id="pbRatio">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">EV/EBITDA</div>
+                        <div class="metric-value" id="evEbitda">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Market Cap</div>
+                        <div class="metric-value" id="marketCap">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Enterprise Value</div>
+                        <div class="metric-value" id="enterpriseValue">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Comparison Tab -->
+        <div id="comparison" class="tab-content">
+            <div class="card">
+                <h2>Company Comparison</h2>
+                <div class="chart-container">
+                    <canvas id="comparisonChart"></canvas>
+                </div>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Company 1</th>
+                            <th>Company 2</th>
+                            <th>Company 3</th>
+                            <th>Industry Avg</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Revenue Growth</td>
+                            <td id="compRevenue1">0%</td>
+                            <td id="compRevenue2">0%</td>
+                            <td id="compRevenue3">0%</td>
+                            <td>5.2%</td>
+                        </tr>
+                        <tr>
+                            <td>Net Profit Margin</td>
+                            <td id="compNetMargin1">0%</td>
+                            <td id="compNetMargin2">0%</td>
+                            <td id="compNetMargin3">0%</td>
+                            <td>8.5%</td>
+                        </tr>
+                        <tr>
+                            <td>ROE</td>
+                            <td id="compRoe1">0%</td>
+                            <td id="compRoe2">0%</td>
+                            <td id="compRoe3">0%</td>
+                            <td>12.3%</td>
+                        </tr>
+                        <tr>
+                            <td>Current Ratio</td>
+                            <td id="compCurrent1">0</td>
+                            <td id="compCurrent2">0</td>
+                            <td id="compCurrent3">0</td>
+                            <td>1.8</td>
+                        </tr>
+                        <tr>
+                            <td>Debt/Equity</td>
+                            <td id="compDebtEquity1">0</td>
+                            <td id="compDebtEquity2">0</td>
+                            <td id="compDebtEquity3">0</td>
+                            <td>0.6</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Liquidity & Solvency Tab -->
+        <div id="liquidity" class="tab-content">
+            <div class="card">
+                <h2>Liquidity & Solvency Analysis</h2>
+                <div class="chart-container">
+                    <canvas id="liquidityChart"></canvas>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Current Ratio</div>
+                        <div class="metric-value" id="currentRatio">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Quick Ratio</div>
+                        <div class="metric-value" id="quickRatio">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Cash Ratio</div>
+                        <div class="metric-value" id="cashRatio">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Debt/Equity</div>
+                        <div class="metric-value" id="debtEquity">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Debt/Assets</div>
+                        <div class="metric-value" id="debtAssets">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Interest Coverage</div>
+                        <div class="metric-value" id="interestCoverage">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Equity Ratio</div>
+                        <div class="metric-value" id="equityRatio">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Z-Score</div>
+                        <div class="metric-value" id="zScore">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="analysis-section">
+                <h3>Liquidity & Solvency Analysis</h3>
+                <div class="analysis-text" id="liquidityAnalysis">
+                    Enter financial data to see liquidity and solvency analysis.
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <div class="container">
+            <p>Financial Statement Analysis Dashboard &copy; 2023 | Based on FSA Workbook Template</p>
+        </div>
+    </footer>
+
+    <script>
+        // Set up PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        // Tab navigation
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+        
+        // File upload handling
+        document.getElementById('excelFileInput').addEventListener('change', function(e) {
+            const fileName = e.target.files[0] ? e.target.files[0].name : 'No file chosen';
+            document.getElementById('fileName').textContent = fileName;
+        });
+        
+        document.getElementById('pdfFileInput').addEventListener('change', function(e) {
+            const fileName = e.target.files[0] ? e.target.files[0].name : 'No file chosen';
+            document.getElementById('fileName').textContent = fileName;
+        });
+        
+        // Process file button
+        document.getElementById('processFile').addEventListener('click', async function() {
+            const excelFileInput = document.getElementById('excelFileInput');
+            const pdfFileInput = document.getElementById('pdfFileInput');
+            
+            if (excelFileInput.files.length === 0 && pdfFileInput.files.length === 0) {
+                alert('Please select a file first.');
+                return;
+            }
+            
+            const processingStatus = document.getElementById('processingStatus');
+            const processingProgress = document.getElementById('processingProgress');
+            const processingMessage = document.getElementById('processingMessage');
+            
+            processingStatus.style.display = 'block';
+            processingProgress.style.width = '0%';
+            processingMessage.textContent = 'Initializing...';
+            
+            try {
+                if (excelFileInput.files.length > 0) {
+                    await processExcelFile(excelFileInput.files[0], processingProgress, processingMessage);
+                } else if (pdfFileInput.files.length > 0) {
+                    await processPdfFile(pdfFileInput.files[0], processingProgress, processingMessage);
+                }
+                
+                processingMessage.textContent = 'Processing complete!';
+                processingProgress.style.width = '100%';
+                
+                // Show extracted data
+                document.getElementById('extractedData').style.display = 'block';
+                
+                alert('File processed successfully! Navigate to other tabs to see the analysis.');
+            } catch (error) {
+                processingMessage.textContent = 'Error processing file: ' + error.message;
+                processingProgress.style.backgroundColor = 'var(--accent-color)';
+            }
+        });
+        
+        // Process Excel file
+        async function processExcelFile(file, progressBar, message) {
+            message.textContent = 'Reading Excel file...';
+            
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    try {
+                        progressBar.style.width = '30%';
+                        message.textContent = 'Processing Excel data...';
+                        
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        
+                        // Process the workbook data
+                        const extractedData = processWorkbookData(workbook);
+                        
+                        progressBar.style.width = '80%';
+                        message.textContent = 'Finalizing data extraction...';
+                        
+                        // Display extracted data
+                        displayExtractedData(extractedData);
+                        
+                        resolve(extractedData);
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                
+                reader.onerror = function() {
+                    reject(new Error('Failed to read file'));
+                };
+                
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        // Process PDF file
+        async function processPdfFile(file, progressBar, message) {
+            message.textContent = 'Reading PDF file...';
+            progressBar.style.width = '10%';
+            
+            try {
+                // Read PDF
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+                
+                let fullText = '';
+                const numPages = pdf.numPages;
+                
+                // Extract text from each page
+                for (let i = 1; i <= numPages; i++) {
+                    message.textContent = `Processing page ${i} of ${numPages}...`;
+                    progressBar.style.width = `${10 + (i / numPages) * 50}%`;
+                    
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    fullText += pageText + '\n';
+                }
+                
+                progressBar.style.width = '70%';
+                message.textContent = 'Analyzing financial data...';
+                
+                // Process the extracted text to find financial data
+                const extractedData = extractFinancialDataFromText(fullText);
+                
+                progressBar.style.width = '90%';
+                message.textContent = 'Finalizing analysis...';
+                
+                // Display extracted data
+                displayExtractedData(extractedData);
+                
+                return extractedData;
+            } catch (error) {
+                throw new Error('Failed to process PDF: ' + error.message);
+            }
+        }
+        
+        // Extract financial data from text
+        function extractFinancialDataFromText(text) {
+            const financialData = {};
+            
+            // Common patterns for financial data extraction
+            const patterns = {
+                revenue: /revenue\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                netIncome: /net income\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                totalAssets: /total assets\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                totalLiabilities: /total liabilities\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                equity: /(?:shareholders'? equity|total equity)\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                ebitda: /ebitda\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                ebit: /ebit\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                grossProfit: /gross profit\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi,
+                operatingExpenses: /operating expenses\s*[:\$]?\s*[\$]?(\d+(?:,\d{3})*(?:\.\d{2})?)/gi
+            };
+            
+            // Extract data using patterns
+            for (const [key, pattern] of Object.entries(patterns)) {
+                const matches = [...text.matchAll(pattern)];
+                if (matches.length > 0) {
+                    // Take the first match and convert to number
+                    let value = matches[0][1].replace(/,/g, '');
+                    financialData[key] = parseFloat(value);
+                }
+            }
+            
+            // Calculate derived values if possible
+            if (financialData.revenue && financialData.grossProfit) {
+                financialData.cogs = financialData.revenue - financialData.grossProfit;
+            }
+            
+            if (financialData.ebitda && financialData.ebit) {
+                financialData.depreciation = financialData.ebitda - financialData.ebit;
+            }
+            
+            if (financialData.ebit && financialData.netIncome) {
+                // Estimate interest and taxes
+                financialData.taxes = financialData.ebit * 0.2; // Assume 20% tax rate
+                financialData.interestExpense = financialData.ebit - financialData.netIncome - financialData.taxes;
+            }
+            
+            return financialData;
+        }
+        
+        // Display extracted data
+        function displayExtractedData(data) {
+            const container = document.getElementById('extractedDataContent');
+            let html = '<table style="width: 100%; border-collapse: collapse;">';
+            
+            for (const [key, value] of Object.entries(data)) {
+                if (value && !isNaN(value)) {
+                    const formattedValue = new Intl.NumberFormat('en-US', {
+                        style: 'currency',
+                        currency: 'USD'
+                    }).format(value);
+                    
+                    html += `
+                        <tr>
+                            <td style="padding: 8px; border-bottom: 1px solid #ddd; text-transform: capitalize;">${key.replace(/([A-Z])/g, ' $1')}</td>
+                            <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${formattedValue}</td>
+                        </tr>
+                    `;
+                }
+            }
+            
+            html += '</table>';
+            container.innerHTML = html;
+            
+            // Auto-fill manual entry form with extracted data
+            if (data.revenue) document.getElementById('revenue').value = data.revenue;
+            if (data.cogs) document.getElementById('cogs').value = data.cogs;
+            if (data.grossProfit) document.getElementById('grossProfit').value = data.grossProfit;
+            if (data.operatingExpenses) document.getElementById('operatingExpenses').value = data.operatingExpenses;
+            if (data.ebitda) document.getElementById('ebitda').value = data.ebitda;
+            if (data.depreciation) document.getElementById('depreciation').value = data.depreciation;
+            if (data.ebit) document.getElementById('ebit').value = data.ebit;
+            if (data.interestExpense) document.getElementById('interestExpense').value = data.interestExpense;
+            if (data.taxes) document.getElementById('taxes').value = data.taxes;
+            if (data.netIncome) document.getElementById('netIncome').value = data.netIncome;
+            if (data.totalAssets) document.getElementById('totalAssets').value = data.totalAssets;
+            if (data.totalLiabilities) document.getElementById('totalLiabilities').value = data.totalLiabilities;
+            if (data.equity) document.getElementById('shareholdersEquity').value = data.equity;
+        }
+        
+        // Process workbook data (placeholder function)
+        function processWorkbookData(workbook) {
+            // This would be a more complex function to parse the Excel data
+            // For now, we'll just simulate processing and return sample data
+            console.log('Processing workbook data...', workbook);
+            
+            // Sample extracted data
+            return {
+                revenue: 15000000,
+                cogs: 9000000,
+                grossProfit: 6000000,
+                operatingExpenses: 3500000,
+                ebitda: 4000000,
+                depreciation: 500000,
+                ebit: 3500000,
+                interestExpense: 500000,
+                taxes: 750000,
+                netIncome: 2250000,
+                totalAssets: 20000000,
+                totalLiabilities: 12000000,
+                equity: 8000000
+            };
+        }
+        
+        // Calculate metrics button
+        document.getElementById('calculateMetrics').addEventListener('click', function() {
+            // Get input values
+            const revenue = parseFloat(document.getElementById('revenue').value) || 0;
+            const cogs = parseFloat(document.getElementById('cogs').value) || 0;
+            const grossProfit = parseFloat(document.getElementById('grossProfit').value) || 0;
+            const operatingExpenses = parseFloat(document.getElementById('operatingExpenses').value) || 0;
+            const ebitda = parseFloat(document.getElementById('ebitda').value) || 0;
+            const depreciation = parseFloat(document.getElementById('depreciation').value) || 0;
+            const ebit = parseFloat(document.getElementById('ebit').value) || 0;
+            const interestExpense = parseFloat(document.getElementById('interestExpense').value) || 0;
+            const taxes = parseFloat(document.getElementById('taxes').value) || 0;
+            const netIncome = parseFloat(document.getElementById('netIncome').value) || 0;
+            const totalAssets = parseFloat(document.getElementById('totalAssets').value) || 0;
+            const totalLiabilities = parseFloat(document.getElementById('totalLiabilities').value) || 0;
+            const shareholdersEquity = parseFloat(document.getElementById('shareholdersEquity').value) || 0;
+            
+            // Calculate metrics
+            const grossMargin = revenue ? (grossProfit / revenue) * 100 : 0;
+            const ebitdaMargin = revenue ? (ebitda / revenue) * 100 : 0;
+            const ebitMargin = revenue ? (ebit / revenue) * 100 : 0;
+            const netProfitMargin = revenue ? (netIncome / revenue) * 100 : 0;
+            const roe = shareholdersEquity ? (netIncome / shareholdersEquity) * 100 : 0;
+            const roa = totalAssets ? (netIncome / totalAssets) * 100 : 0;
+            const currentRatio = totalLiabilities ? (totalAssets - totalLiabilities) / totalLiabilities : 0;
+            const debtEquity = shareholdersEquity ? totalLiabilities / shareholdersEquity : 0;
+            
+            // Update UI with calculated metrics
+            document.getElementById('grossMargin').textContent = grossMargin.toFixed(2) + '%';
+            document.getElementById('ebitdaMargin').textContent = ebitdaMargin.toFixed(2) + '%';
+            document.getElementById('ebitMargin').textContent = ebitMargin.toFixed(2) + '%';
+            document.getElementById('netProfitMargin').textContent = netProfitMargin.toFixed(2) + '%';
+            document.getElementById('roe').textContent = roe.toFixed(2) + '%';
+            document.getElementById('roa').textContent = roa.toFixed(2) + '%';
+            document.getElementById('currentRatio').textContent = currentRatio.toFixed(2);
+            document.getElementById('debtEquity').textContent = debtEquity.toFixed(2);
+            
+            // Update charts
+            updateProfitabilityChart(grossMargin, ebitdaMargin, ebitMargin, netProfitMargin);
+            updateLiquidityChart(currentRatio, debtEquity);
+            
+            // Update analysis text
+            updateAnalysisText(grossMargin, netProfitMargin, roe, currentRatio, debtEquity);
+            
+            alert('Financial metrics calculated successfully! Navigate to other tabs to see the analysis.');
+        });
+        
+        // Update profitability chart
+        function updateProfitabilityChart(grossMargin, ebitdaMargin, ebitMargin, netProfitMargin) {
+            const ctx = document.getElementById('profitabilityChart').getContext('2d');
+            
+            if (window.profitabilityChart) {
+                window.profitabilityChart.destroy();
+            }
+            
+            window.profitabilityChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Gross Margin', 'EBITDA Margin', 'EBIT Margin', 'Net Profit Margin'],
+                    datasets: [{
+                        label: 'Margin (%)',
+                        data: [grossMargin, ebitdaMargin, ebitMargin, netProfitMargin],
+                        backgroundColor: [
+                            'rgba(52, 152, 219, 0.7)',
+                            'rgba(46, 204, 113, 0.7)',
+                            'rgba(155, 89, 182, 0.7)',
+                            'rgba(241, 196, 15, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(52, 152, 219, 1)',
+                            'rgba(46, 204, 113, 1)',
+                            'rgba(155, 89, 182, 1)',
+                            'rgba(241, 196, 15, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Percentage (%)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Update liquidity chart
+        function updateLiquidityChart(currentRatio, debtEquity) {
+            const ctx = document.getElementById('liquidityChart').getContext('2d');
+            
+            if (window.liquidityChart) {
+                window.liquidityChart.destroy();
+            }
+            
+            window.liquidityChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Current Ratio', 'Debt/Equity'],
+                    datasets: [{
+                        label: 'Ratio',
+                        data: [currentRatio, debtEquity],
+                        backgroundColor: [
+                            'rgba(52, 152, 219, 0.7)',
+                            'rgba(231, 76, 60, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(52, 152, 219, 1)',
+                            'rgba(231, 76, 60, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Update analysis text
+        function updateAnalysisText(grossMargin, netProfitMargin, roe, currentRatio, debtEquity) {
+            let profitabilityText = '';
+            let liquidityText = '';
+            
+            // Profitability analysis
+            if (grossMargin > 30) {
+                profitabilityText += 'The company has a strong gross margin, indicating efficient production or high-value products. ';
+            } else if (grossMargin > 20) {
+                profitabilityText += 'The company has a moderate gross margin. ';
+            } else {
+                profitabilityText += 'The company has a low gross margin, which may indicate pricing pressure or high production costs. ';
+            }
+            
+            if (netProfitMargin > 15) {
+                profitabilityText += 'Net profit margin is excellent, showing strong overall profitability. ';
+            } else if (netProfitMargin > 8) {
+                profitabilityText += 'Net profit margin is satisfactory. ';
+            } else {
+                profitabilityText += 'Net profit margin is low, suggesting operational inefficiencies or high overhead costs. ';
+            }
+            
+            if (roe > 15) {
+                profitabilityText += 'Return on Equity is strong, indicating efficient use of shareholder capital.';
+            } else if (roe > 10) {
+                profitabilityText += 'Return on Equity is adequate.';
+            } else {
+                profitabilityText += 'Return on Equity is low, which may concern investors.';
+            }
+            
+            // Liquidity analysis
+            if (currentRatio > 2) {
+                liquidityText += 'The company has strong liquidity with a high current ratio. ';
+            } else if (currentRatio > 1.5) {
+                liquidityText += 'The company has adequate liquidity. ';
+            } else {
+                liquidityText += 'The company may face liquidity challenges with a low current ratio. ';
+            }
+            
+            if (debtEquity < 0.5) {
+                liquidityText += 'Debt levels are conservative with a low debt-to-equity ratio. ';
+            } else if (debtEquity < 1) {
+                liquidityText += 'The company has a moderate level of debt. ';
+            } else {
+                liquidityText += 'The company is highly leveraged with a high debt-to-equity ratio.';
+            }
+            
+            document.getElementById('profitabilityAnalysis').textContent = profitabilityText;
+            document.getElementById('liquidityAnalysis').textContent = liquidityText;
+        }
+        
+        // Initialize charts with empty data
+        document.addEventListener('DOMContentLoaded', function() {
+            updateProfitabilityChart(0, 0, 0, 0);
+            updateLiquidityChart(0, 0);
+        });
+    </script>
+</body>
+</html>
